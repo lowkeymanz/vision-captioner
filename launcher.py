@@ -21,6 +21,7 @@ VisionCaptioner 外挂中文汉化启动器（不修改项目任何源码）
   未翻译的字符串会在退出时收集到 i18n/pending.json, 人工翻译后并入 zh_CN.json 即可
 """
 import os
+import re
 import sys
 import json
 import atexit
@@ -65,6 +66,26 @@ if TRANSLATE and os.path.isfile(DICT_FILE):
     except Exception as e:
         print(f"[i18n] 词典加载失败, 界面将以英文显示: {e}")
 
+# 带变量/计数的文案无法精确命中词典, 用正则模板翻译其中的静态部分
+DYNAMIC_PATTERNS = [
+    (re.compile(r"Found <b>(\d+)</b> caption/mask file\(s\) with no matching image or video\."),
+     r"发现 <b>\1</b> 个没有对应图像或视频的描述/蒙版文件。"),
+    (re.compile(r"Move them to the <b>'unused'</b> folder\?"),
+     r"是否将它们移入 <b>“弃用”</b>文件夹？"),
+    (re.compile(r"\.\.\. and (\d+) more \(see Show Details\)"),
+     r"…… 另有 \1 个（详见“显示详细信息”）"),
+    (re.compile(r"Moved (\d+) file\(s\); (\d+) failed:"),
+     r"已移动 \1 个文件；\2 个失败："),
+]
+
+
+def _tr_dynamic(s):
+    """模板翻译; 有规则命中返回替换结果, 否则返回 None"""
+    out = s
+    for pat, repl in DYNAMIC_PATTERNS:
+        out = pat.sub(repl, out)
+    return out if out != s else None
+
 _missing = set()
 _lock = threading.Lock()
 
@@ -96,6 +117,9 @@ def tr(s):
         t = DICT.get(s)
         if t:
             return t
+        dyn = _tr_dynamic(s)
+        if dyn is not None:
+            return dyn
         if _translatable(s):
             with _lock:
                 _missing.add(s)
@@ -187,6 +211,40 @@ def install_patches():
     patch_method(QSplashScreen, "showMessage")
     # QFormLayout.addRow("Label:", widget) 的标签在 C++ 内部创建, 必须单独拦截
     patch_method(QFormLayout, "addRow")
+    # 非静态构造的 QMessageBox(如 box.setText(...)) 正文也要走翻译
+    patch_method(QMessageBox, "setText")
+
+    # ---- 修复: 数字框数值底部被裁 -------------------------------------------
+    # 根因两层: 1) 主题 QSS 的 "QLineEdit ... { padding:4px; border:1px }" 会
+    # 命中 spinbox 内部编辑框, 与外层框再叠一层边框/内边距; 2) 框高仅由 sizeHint
+    # 决定, 字体度量偏大或布局压缩时数字可用高度不足, 底部被裁。
+    # 修复: 用 objectName 选择器取消内层边框/内边距; 并用事件过滤器在控件
+    # 显示/字体变化时按实际字体度量设 setMinimumHeight(实例级 API, C++ 布局
+    # 引擎尊重; 类级覆写 sizeHint 对布局无效, 不可用)。不改原项目源码。
+    _orig_set_ss = QApplication.setStyleSheet
+    _SPIN_FIX_QSS = ("\nQLineEdit#qt_spinbox_lineedit"
+                     " { border: none; padding: 0px; margin: 0px; }\n")
+
+    def _set_ss_wrapper(self, qss):
+        if isinstance(qss, str) and qss:
+            qss = qss + _SPIN_FIX_QSS
+        return _orig_set_ss(self, qss)
+
+    QApplication.setStyleSheet = _set_ss_wrapper
+
+    from PySide6.QtCore import QEvent, QObject
+    from PySide6.QtWidgets import QAbstractSpinBox
+
+    class _SpinGuard(QObject):
+        def eventFilter(self, obj, ev):
+            if ev.type() in (QEvent.Show, QEvent.Polish, QEvent.FontChange) \
+                    and isinstance(obj, QAbstractSpinBox):
+                need = obj.fontMetrics().height() + 12
+                if obj.minimumHeight() < need:
+                    obj.setMinimumHeight(need)
+            return False
+
+    _spin_guard = _SpinGuard()
 
     # ---- QMessageBox 静态对话框: 翻译 标题+正文, 标准按钮由 QTranslator 处理 --
     for name in ("question", "information", "warning", "critical", "about"):
@@ -216,6 +274,7 @@ def install_patches():
 
     def app_init(self, *args, **kwargs):
         orig_app_init(self, *args, **kwargs)
+        self.installEventFilter(_spin_guard)
         if _translator_holder:
             return
         try:

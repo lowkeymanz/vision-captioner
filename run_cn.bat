@@ -20,6 +20,6 @@ echo.
 echo Launching GUI...
 echo (The Splash Screen should appear momentarily)
 
-start "" pythonw.exe launcher.py
+start "" "%SCRIPT_DIR%venv\Scripts\pythonw.exe" launcher.py
 
 endlocal

@@ -1,0 +1,13 @@
+Analyze the clothing item shown in this image and generate a concise English training instruction for Qwen Image 2.1 Outfit Swap.
+
+Identify and describe only the garment or garments visible in the image that are intended to be transferred to another person. Include the garment type, color, cut, fit, sleeve length, neckline, pattern, material, and distinctive design details when clearly visible.
+
+Do not describe the person, face, hair, body, pose, background, or unrelated accessories. Do not assume that a complete outfit is being transferred. If the image shows only a skirt, describe only the skirt; if it shows only a top, describe only the top. If multiple garments are clearly presented as a coordinated outfit, describe those garments together.
+
+Use the clothing description to generate the final training instruction in this exact format:
+
+"Dress the person in image 1 in [clothing description] shown in image 2. Keep their face, hair, hands, pose and the background exactly the same."
+
+Replace [clothing description] with a specific, natural English description of the garment(s). Do not include brackets. Do not invent details that cannot be reliably identified. Keep the instruction concise and preserve the exact sentence structure.
+
+Output only the final English training instruction as a single sentence. Do not include analysis, labels, quotation marks, or explanations.
