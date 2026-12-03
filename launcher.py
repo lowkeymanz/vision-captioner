@@ -25,13 +25,19 @@ import re
 import sys
 import json
 import atexit
+import datetime
+import faulthandler
 import threading
+import traceback
 import runpy
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 I18N_DIR = os.path.join(BASE, "i18n")
 DICT_FILE = os.path.join(I18N_DIR, "zh_CN.json")
 PENDING_FILE = os.path.join(I18N_DIR, "pending.json")
+LOG_DIR = os.path.join(BASE, "logs")
+LOG_FILE = os.path.join(LOG_DIR, "launcher.log")
+_LOG_F = None
 
 TRANSLATE = "--en" not in sys.argv
 SELFTEST = "--selftest" in sys.argv
@@ -377,9 +383,49 @@ def selftest():
 # 入口
 # ---------------------------------------------------------------------------
 
+def _log(msg):
+    """启动日志；正常启动和崩溃都会写入 logs/launcher.log"""
+    if SELFTEST:
+        return
+    global _LOG_F
+    try:
+        if _LOG_F is None:
+            os.makedirs(LOG_DIR, exist_ok=True)
+            try:
+                if os.path.getsize(LOG_FILE) > 2 * 1024 * 1024:
+                    os.replace(LOG_FILE, os.path.join(LOG_DIR, "launcher.old.log"))
+            except OSError:
+                pass
+            _LOG_F = open(LOG_FILE, "a", encoding="utf-8", buffering=1)
+            # 捕获原生崩溃（如 GPU 访问违例）的调用栈
+            faulthandler.enable(file=_LOG_F, all_threads=True)
+        _LOG_F.write(f"[{datetime.datetime.now():%Y-%m-%d %H:%M:%S}] {msg}\n")
+    except Exception:
+        pass
+
+
+def _show_error(msg):
+    try:
+        import ctypes
+        ctypes.windll.user32.MessageBoxW(0, msg[:1500], "VisionCaptioner 启动失败", 0x10)
+    except Exception:
+        pass
+
+
+def _excepthook(exc_type, exc, tb):
+    text = "".join(traceback.format_exception(exc_type, exc, tb))
+    _log("UNCAUGHT\n" + text)
+    if not SELFTEST:
+        _show_error("启动失败，详细信息见日志：\n" + LOG_FILE + "\n\n" + text[-1200:])
+
+
 def main():
     if SELFTEST:
         sys.exit(selftest())
+
+    _log("=== launcher start ===")
+    _log(f"exe={sys.executable} python={sys.version.split()[0]} cwd={os.getcwd()} argv={sys.argv[1:]}")
+    sys.excepthook = _excepthook
 
     install_patches()
     atexit.register(dump_pending)
@@ -389,7 +435,14 @@ def main():
 
     # 以 __main__ 身份执行原程序, 效果等同 python main.py
     runpy.run_path(os.path.join(BASE, "main.py"), run_name="__main__")
+    _log("=== launcher exit ===")
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except SystemExit:
+        raise
+    except BaseException:
+        _excepthook(*sys.exc_info())
+        sys.exit(1)
