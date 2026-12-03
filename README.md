@@ -21,14 +21,16 @@
 | 项目 | 要求 |
 |---|---|
 | 操作系统 | Windows 10/11 64 位，或 Ubuntu 22.04 |
-| 显卡 | NVIDIA GPU，**驱动 ≥ 560**（CUDA 12.6 兼容线） |
+| 显卡 | NVIDIA GPU；本整合包内置 cu126，驱动 ≥ 560。自行安装时按所选 CUDA 版本准备驱动 |
 | Python | 3.12（由 uv 统一管理，无需手动安装） |
 | 包管理 | [uv](https://docs.astral.sh/uv/) |
 | VC++ 运行库 | 仅 Windows：需已安装 **VC++ 2015-2022 x64**（多数系统自带，缺失时见下方说明） |
 
-> ⚠️ **CUDA 版本注意**：本项目统一使用 **cu126** 版 PyTorch。驱动低于 560 时请先升级驱动；**不要改用 cu130**——旧驱动上会导致 GPU 访问违例闪退（`c10_cuda.dll 0xc0000005`）。
+> ⚠️ **CUDA 版本说明**：本整合包与仓库验证环境使用 **cu126**，因此驱动需要 ≥ 560。项目本身不限定 cu126——自行安装时可按驱动选择 cu126 / cu128 / cu130，把下方命令中的 `cu126` 换成对应版本即可。
 >
-> 原版项目还支持 AMD ROCm 与 Apple Silicon，本仓库的安装流程仅在 NVIDIA + CUDA 12.6 上验证过。
+> 旧驱动强行使用更高 CUDA 版本时，可能出现 GPU 访问违例闪退（`c10_cuda.dll 0xc0000005`）；升级驱动或改用与驱动匹配的版本即可。
+>
+> 原版项目还支持 AMD ROCm 与 Apple Silicon；本仓库的安装流程在 NVIDIA + cu126 上验证过。
 
 > ⚠️ **Windows 需安装 VC++ 运行库**：PyTorch 依赖 [Microsoft Visual C++ 2015-2022 Redistributable (x64)](https://aka.ms/vs/17/release/vc_redist.x64.exe)。多数 Win10/11 已自带；若缺失（典型症状：启动闪退且无任何报错，精简系统 / 云电脑如 Windows Server 2022 尤其常见），请从上方链接下载安装后重新启动。
 
@@ -48,7 +50,7 @@ cd VisionCaptioner
 # 1. 创建虚拟环境（只需一次）
 uv venv venv --seed --python 3.12
 
-# 2. 安装 CUDA 12.6 版 torch（注意 --python 指向 venv）
+# 2. 安装 torch（默认 cu126，可按驱动换成 cu128 / cu130；注意 --python 指向 venv）
 uv pip install --python venv\Scripts\python.exe torch torchvision --index-url https://download.pytorch.org/whl/cu126
 
 # 3. 安装其余依赖
@@ -69,6 +71,7 @@ bash run_cn.sh
 git clone <本仓库地址>
 cd VisionCaptioner
 uv venv venv --seed --python 3.12
+# torch 默认 cu126，可按驱动换成 cu128 / cu130
 uv pip install --python venv/bin/python torch torchvision --index-url https://download.pytorch.org/whl/cu126
 uv pip install --python venv/bin/python -r requirements.txt
 ```

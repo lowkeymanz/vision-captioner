@@ -18,11 +18,11 @@ if ! command -v uv &> /dev/null; then
     exit 1
 fi
 
-# 2. venv 不存在则初始化 (只需一次, 与说明.txt 的 Windows 流程一致)
+# 2. venv 不存在则初始化 (只需一次, 与 Windows 流程一致)
 if [ ! -f "venv/bin/activate" ]; then
-    echo "首次运行: 创建 venv 并安装依赖 (含 torch cu126, 下载量较大请耐心等待)..."
+    echo "首次运行: 创建 venv 并安装依赖 (含 torch, 默认 cu126, 下载量较大请耐心等待)..."
     uv venv venv --seed --python 3.12
-    # CUDA 12.6 版 torch, 需要驱动 >= 560
+    # 默认 cu126；如驱动/环境需要，可把下面的 cu126 换成 cu128 / cu130
     uv pip install --python venv/bin/python torch torchvision \
         --index-url https://download.pytorch.org/whl/cu126
     uv pip install --python venv/bin/python -r requirements.txt
