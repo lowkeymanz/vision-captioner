@@ -32,3 +32,9 @@ model_cache.json
 
 # Personal notes
 ideas.md
+
+# Portable package build output
+dist/
+
+# WorkBuddy local workspace
+.workbuddy/
